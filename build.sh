@@ -4,9 +4,9 @@
 
 ARCH=${1:-qemux86-64}
 BUILD_DIR="build/$ARCH"
-PROJECT_ROOT=$(pwd)
-DL_DIR="${PROJECT_ROOT}/downloads"
-SSTATE_DIR="${PROJECT_ROOT}/sstate-cache"
+CACHE_ROOT="$HOME/.yocto/cache"
+DL_DIR="${CACHE_ROOT}/downloads"
+SSTATE_DIR="${CACHE_ROOT}/sstate-cache"
 
 echo ">>> Initializing build for architecture: $ARCH"
 
@@ -53,20 +53,16 @@ fi
 # --- OPTIMIZATION SECTION ---
 
 # B. Share Downloads (Source Code)
-# "If DL_DIR is not set, append it"
-echo "Current directory: pwd: $(pwd)"
-echo "CONF_FILE: $CONF_FILE"
-if ! grep -q "^DL_DIR" $CONF_FILE; then
-    echo "Configuring shared DL_DIR..."
-    echo "DL_DIR ?= \"${DL_DIR}"\" >> $CONF_FILE
-fi
+echo "Configuring shared DL_DIR..."
+# Comment out any existing DL_DIR
+sed -i 's/^DL_DIR.*=/# &/' $CONF_FILE
+echo "DL_DIR ?= \"${DL_DIR}\"" >> $CONF_FILE
 
 # C. Share SState (Compiled Binaries)
-# Only add if line starting with "SSTATE_DIR" is NOT found
-if ! grep -q "^SSTATE_DIR" $CONF_FILE; then
-    echo "Configuring shared SSTATE_DIR..."
-    echo "SSTATE_DIR ?= \"${SSTATE_DIR}\"" >> $CONF_FILE
-fi
+echo "Configuring shared SSTATE_DIR..."
+# Comment out any existing SSTATE_DIR
+sed -i 's/^SSTATE_DIR.*=/# &/' $CONF_FILE
+echo "SSTATE_DIR ?= \"${SSTATE_DIR}\"" >> $CONF_FILE
 # ----------------------------
 
 # 4. Build
