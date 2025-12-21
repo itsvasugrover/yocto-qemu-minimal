@@ -183,6 +183,10 @@ SSTATE_DIR = "${HOME}/.cache/yocto/sstate-cache"
 - `qemu.sh`: QEMU run script
 - `setup.sh`: Dependency setup script
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidelines and contribution process.
+
 ## License
 
 MIT License - see [LICENSE](LICENSE) file for details.
