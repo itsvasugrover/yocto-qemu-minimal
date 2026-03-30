@@ -1,0 +1,28 @@
+{
+  "folders": [
+    {
+      "name": "root",
+      "path": "."
+    }
+  ],
+  "settings": {
+    "files.exclude": {
+      ".conan/": true
+    },
+    "files.associations": {
+      "*.dbclient-js": "javascript",
+      ".gitignore": "plaintext",
+      "*.php": "php",
+      "*.conf": "bitbake",
+      "*.inc": "bitbake"
+    },
+    "python.autoComplete.extraPaths": [
+      "${workspaceFolder}/sources/poky/bitbake/lib",
+      "${workspaceFolder}/sources/poky/meta/lib"
+    ],
+    "python.analysis.extraPaths": [
+      "${workspaceFolder}/sources/poky/bitbake/lib",
+      "${workspaceFolder}/sources/poky/meta/lib"
+    ]
+  }
+}

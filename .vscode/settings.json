@@ -8,7 +8,9 @@
         "${workspaceFolder}/sources/poky/meta/lib"
     ],
     "files.associations": {
+        "*.dbclient-js": "javascript",
         ".gitignore": "plaintext",
+        "*.php": "php",
         "*.conf": "bitbake",
         "*.inc": "bitbake"
     }

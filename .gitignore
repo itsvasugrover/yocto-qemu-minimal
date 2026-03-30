@@ -1,13 +1,16 @@
-# Ignore external dependencies
+# Yocto external dependencies — managed by Conan, stored in ~/.yocto/deps/
 poky/
 meta-openembedded/
 
-# Ignore build artifacts
+# Yocto build artifacts — stored in ~/.yocto/builds/
 build/
 downloads/
 sstate-cache/
 cache/
 
-# Ignore system files
+# Conan-generated env scripts (tiny, but machine-specific)
+.conan/
+
+# System files
 .DS_Store
 *.swp

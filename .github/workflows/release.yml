@@ -1,0 +1,127 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: write   # required to create releases and upload assets
+    env:
+      LANG: en_US.UTF-8
+      LC_ALL: en_US.UTF-8
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract version from tag
+        id: version
+        run: |
+          # v1.2.3 → 1.2.3
+          echo "tag=${GITHUB_REF_NAME}" >> "${GITHUB_OUTPUT}"
+          echo "version=${GITHUB_REF_NAME#v}" >> "${GITHUB_OUTPUT}"
+
+      - name: Install Yocto dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gawk wget git diffstat unzip texinfo \
+            gcc build-essential chrpath socat cpio \
+            python3 python3-pip python3-pexpect python3-git \
+            python3-jinja2 python3-subunit \
+            xz-utils debianutils iputils-ping \
+            zstd liblz4-tool lz4 file locales libacl1 \
+            pipx \
+            qemu-system-x86
+          sudo locale-gen en_US.UTF-8
+          sudo update-locale LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8
+          pipx install "conan>=2.0"
+          echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
+
+      - name: Prepare .yocto directories
+        run: |
+          mkdir -p \
+            ~/.yocto/deps \
+            ~/.yocto/builds \
+            ~/.yocto/cache/downloads \
+            ~/.yocto/cache/sstate-cache \
+            ~/.yocto/sdks \
+            ~/.yocto/exports
+
+      - name: Restore .yocto cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.yocto/deps
+            ~/.yocto/cache/sstate-cache
+            ~/.yocto/cache/downloads
+          key: yocto-${{ runner.os }}-scarthgap-${{ hashFiles('conanfile.py') }}
+          restore-keys: |
+            yocto-${{ runner.os }}-scarthgap-
+
+      - name: Setup Yocto layers
+        run: ./setup.sh
+
+      - name: Build image
+        run: ./build.sh --arch qemux86-64
+
+      - name: QEMU smoke test
+        env:
+          SMOKE_TEST_TIMEOUT_MINUTES: "10"
+        run: ./qemu.sh --arch qemux86-64 --smoke-test
+
+      - name: Export images
+        run: |
+          ./out.sh \
+            --arch qemux86-64 \
+            --type images \
+            --export \
+            --version "${{ steps.version.outputs.version }}"
+
+      - name: Export licenses
+        run: |
+          ./out.sh \
+            --arch qemux86-64 \
+            --type licenses \
+            --export \
+            --version "${{ steps.version.outputs.version }}" || true
+
+      - name: Create GitHub release and upload assets
+        if: ${{ !env.ACT }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          TAG="${{ steps.version.outputs.tag }}"
+
+          gh release create "${TAG}" \
+            --title "Release ${TAG}" \
+            --notes "## Yocto QEMU Minimal ${TAG}
+
+          Built from commit \`${{ github.sha }}\` on scarthgap branch.
+
+          ### Artifacts
+          - \`*-images-*.tar.gz\` — bootable QEMU image for qemux86-64
+          - \`*-licenses-*.tar.gz\` — open-source license manifest (if present)
+
+          ### Running
+          \`\`\`bash
+          tar -xzf yocto-qemu-minimal-qemux86-64-images-${VERSION}.tar.gz
+          runqemu qemux86-64 nographic slirp
+          \`\`\`" \
+            ~/.yocto/exports/*.tar.gz
+
+      - name: Save .yocto cache
+        if: ${{ !env.ACT && success() }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.yocto/deps
+            ~/.yocto/cache/sstate-cache
+            ~/.yocto/cache/downloads
+          key: yocto-${{ runner.os }}-scarthgap-${{ hashFiles('conanfile.py') }}
