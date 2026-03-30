@@ -1,0 +1,97 @@
+name: QEMU Smoke Test
+
+on:
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180   # Yocto builds can be long; sstate cache cuts this significantly
+    env:
+      LANG: en_US.UTF-8
+      LC_ALL: en_US.UTF-8
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Yocto dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gawk wget git diffstat unzip texinfo \
+            gcc build-essential chrpath socat cpio \
+            python3 python3-pip python3-pexpect python3-git \
+            python3-jinja2 python3-subunit \
+            xz-utils debianutils iputils-ping \
+            zstd liblz4-tool lz4 file locales libacl1 \
+            pipx \
+            qemu-system-x86
+          sudo locale-gen en_US.UTF-8
+          sudo update-locale LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8
+          pipx install "conan>=2.0"
+          echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
+
+      - name: Prepare .yocto directories
+        run: |
+          mkdir -p \
+            ~/.yocto/deps \
+            ~/.yocto/builds \
+            ~/.yocto/cache/downloads \
+            ~/.yocto/cache/sstate-cache \
+            ~/.yocto/sdks \
+            ~/.yocto/exports
+
+      # On a self-hosted runner the .yocto directory (and its sstate cache)
+      # persists between runs. On ephemeral runners restore it from cache.
+      - name: Restore .yocto cache
+        if: ${{ !env.ACT }}
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.yocto/deps
+            ~/.yocto/cache/sstate-cache
+            ~/.yocto/cache/downloads
+          key: yocto-${{ runner.os }}-scarthgap-${{ hashFiles('conanfile.py') }}
+          restore-keys: |
+            yocto-${{ runner.os }}-scarthgap-
+
+      - name: Setup Yocto layers
+        run: ./setup.sh
+
+      - name: Build image
+        run: ./build.sh --arch qemux86-64
+
+      - name: QEMU smoke test
+        env:
+          SMOKE_TEST_TIMEOUT_MINUTES: "10"
+        run: ./qemu.sh --arch qemux86-64 --smoke-test
+
+      - name: Export images
+        run: |
+          ./out.sh \
+            --arch qemux86-64 \
+            --type images \
+            --export \
+            --version "${{ github.sha }}"
+
+      - name: Upload image artifact
+        if: ${{ !env.ACT }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: yocto-qemu-minimal-qemux86-64-${{ github.sha }}
+          path: ~/.yocto/exports/*.tar.gz
+          retention-days: 7
+
+      # Save updated sstate cache after a successful build (ephemeral runners only)
+      - name: Save .yocto cache
+        if: ${{ !env.ACT && success() }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.yocto/deps
+            ~/.yocto/cache/sstate-cache
+            ~/.yocto/cache/downloads
+          key: yocto-${{ runner.os }}-scarthgap-${{ hashFiles('conanfile.py') }}

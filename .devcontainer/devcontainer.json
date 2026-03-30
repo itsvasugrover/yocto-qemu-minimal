@@ -1,0 +1,35 @@
+{
+  "name": "Yocto QEMU Minimal Dev",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "workspaceFolder": "/workspace",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
+  "mounts": [
+    "source=${localEnv:HOME}/.yocto,target=/home/ubuntu/.yocto,type=bind,consistency=cached"
+  ],
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "timonwong.shellcheck",
+        "yocto-project.yocto-bitbake",
+        "ms-python.python",
+        "GitHub.vscode-pull-request-github"
+      ],
+      "settings": {
+        "shellcheck.executablePath": "/usr/bin/shellcheck",
+        "terminal.integrated.defaultProfile.linux": "bash",
+        "python.autoComplete.extraPaths": [
+          "/home/ubuntu/.yocto/deps/scarthgap/poky/bitbake/lib",
+          "/home/ubuntu/.yocto/deps/scarthgap/poky/meta/lib"
+        ],
+        "python.analysis.extraPaths": [
+          "/home/ubuntu/.yocto/deps/scarthgap/poky/bitbake/lib",
+          "/home/ubuntu/.yocto/deps/scarthgap/poky/meta/lib"
+        ]
+      }
+    }
+  },
+  "postCreateCommand": "echo '\\n  Environment ready.\\n   ./setup.sh           — fetch Yocto layers\\n   ./build.sh           — build image\\n   ./qemu.sh            — run in QEMU\\n   ./out.sh --type sdk  — browse artifacts'",
+  "remoteUser": "ubuntu"
+}
